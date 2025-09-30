@@ -380,11 +380,27 @@ export default function AISandboxPage() {
     setScreenshotError(null);
     
     try {
+      console.log('[createSandbox] Making request to /api/create-ai-sandbox...');
+      console.log('[createSandbox] Base URL:', window.location.origin);
+      
       const response = await fetch('/api/create-ai-sandbox', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        headers: { 
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({}),
+        signal: AbortSignal.timeout(60000) // 60 second timeout
       });
+      
+      console.log('[createSandbox] Response status:', response.status);
+      console.log('[createSandbox] Response headers:', Object.fromEntries(response.headers.entries()));
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[createSandbox] API Error Response:', errorText);
+        throw new Error(`API request failed: ${response.status} ${response.statusText} - ${errorText}`);
+      }
       
       const data = await response.json();
       console.log('[createSandbox] Response data:', data);
@@ -451,9 +467,24 @@ Tip: I automatically detect and install npm packages from your code imports (lik
       }
     } catch (error: any) {
       console.error('[createSandbox] Error:', error);
+      console.error('[createSandbox] Error type:', typeof error);
+      console.error('[createSandbox] Error name:', error.name);
+      console.error('[createSandbox] Error message:', error.message);
+      console.error('[createSandbox] Error stack:', error.stack);
+      
       updateStatus('Error', false);
-      log(`Failed to create sandbox: ${error.message}`, 'error');
-      addChatMessage(`Failed to create sandbox: ${error.message}`, 'system');
+      
+      let errorMessage = 'Unknown error occurred';
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        errorMessage = 'Network error: Unable to connect to the server. Please check your internet connection and try again.';
+      } else if (error.name === 'AbortError') {
+        errorMessage = 'Request timeout: The sandbox creation is taking too long. Please try again.';
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      log(`Failed to create sandbox: ${errorMessage}`, 'error');
+      addChatMessage(`Failed to create sandbox: ${errorMessage}. Please check your API keys in .env.local and internet connection.`, 'system');
     } finally {
       setLoading(false);
     }
@@ -1459,8 +1490,8 @@ Tip: I automatically detect and install npm packages from your code imports (lik
               <p className="text-sm">Loading preview...</p>
             </div>
           ) : (
-            <div className="text-gray-500 text-center">
-              <p className="text-sm">Start chatting to create your first app</p>
+            <div className="text-gray-500 text-center" translate="no" suppressHydrationWarning>
+              <p className="text-sm" translate="no" suppressHydrationWarning>Start chatting to create your first app</p>
             </div>
           )}
         </div>
@@ -3345,6 +3376,8 @@ Focus on the key sections and content, making it clean and modern.`;
                       : 'text-gray-300 hover:text-white hover:bg-gray-700'
                   }`}
                   title="Code"
+                  translate="no"
+                  suppressHydrationWarning
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
@@ -3358,6 +3391,8 @@ Focus on the key sections and content, making it clean and modern.`;
                       : 'text-gray-300 hover:text-white hover:bg-gray-700'
                   }`}
                   title="Preview"
+                  translate="no"
+                  suppressHydrationWarning
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
